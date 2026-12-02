@@ -414,4 +414,45 @@ class TransitApiClientTest {
 
         assertEquals(emptyList(), client().stop("1").headings)
     }
+
+    @Test
+    fun `refreshing the static data is a POST with no body to the refresh endpoint, with the configured headers`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(202).setBody("""{"status":"refresh started"}"""))
+
+        client().refreshStaticData()
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/v1/static/refresh", request.path)
+        assertEquals(0L, request.bodySize)
+        assertEquals("secret", request.getHeader("X-Api-Key"))
+    }
+
+    @Test
+    fun `a refresh that is already running is reported with the server's message`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":"a refresh is already running"}"""))
+
+        val error = assertFailsWith<TransitApiException> { client().refreshStaticData() }
+
+        assertEquals(409, error.statusCode)
+        assertTrue(error.message!!.contains("already running"))
+    }
+
+    @Test
+    fun `a server too old to have the refresh endpoint says not found`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("not here"))
+
+        val error = assertFailsWith<TransitApiException> { client().refreshStaticData() }
+
+        assertEquals(404, error.statusCode)
+    }
+
+    @Test
+    fun `ordinary requests are still GETs`() = runTest {
+        server.enqueue(MockResponse().setBody("[]"))
+
+        client().searchStops("x")
+
+        assertEquals("GET", server.takeRequest().method)
+    }
 }

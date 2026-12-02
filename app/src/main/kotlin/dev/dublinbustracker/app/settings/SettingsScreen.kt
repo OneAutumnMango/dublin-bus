@@ -138,5 +138,7 @@ fun SettingsScreen(
         MapStartSection(mapStartStore, onChooseStart)
 
         OfflineMapsSection(onChooseArea)
+
+        DangerZoneSection(state.serverRefresh, onRefresh = viewModel::refreshServerData)
     }
 }

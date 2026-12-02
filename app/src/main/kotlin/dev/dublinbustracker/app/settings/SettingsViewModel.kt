@@ -18,12 +18,21 @@ sealed interface ConnectionTest {
     data class Failure(val message: String) : ConnectionTest
 }
 
+/** The "refresh server data" action in the danger zone. */
+sealed interface ServerRefresh {
+    data object Idle : ServerRefresh
+    data object Requesting : ServerRefresh
+    data object Started : ServerRefresh
+    data class Failed(val message: String) : ServerRefresh
+}
+
 data class SettingsUiState(
     val baseUrl: String = "",
     val headers: List<HttpHeader> = emptyList(),
     val problems: List<String> = emptyList(),
     val savedMessage: String? = null,
     val connectionTest: ConnectionTest = ConnectionTest.Idle,
+    val serverRefresh: ServerRefresh = ServerRefresh.Idle,
 )
 
 class SettingsViewModel(
@@ -78,6 +87,21 @@ class SettingsViewModel(
                         )
                     },
                     onFailure = { ConnectionTest.Failure(it.message ?: "Connection failed") },
+                ),
+            )
+        }
+    }
+
+    /** Uses the saved server address, not whatever is half-typed in the box above. */
+    fun refreshServerData() {
+        if (_uiState.value.serverRefresh == ServerRefresh.Requesting) return
+        _uiState.value = _uiState.value.copy(serverRefresh = ServerRefresh.Requesting)
+        viewModelScope.launch {
+            val result = runCatching { apiClient.refreshStaticData() }
+            _uiState.value = _uiState.value.copy(
+                serverRefresh = result.fold(
+                    onSuccess = { ServerRefresh.Started },
+                    onFailure = { ServerRefresh.Failed(it.message ?: "Could not start the refresh") },
                 ),
             )
         }

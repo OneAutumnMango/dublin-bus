@@ -45,4 +45,5 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp)
+    testImplementation(libs.okhttp.mockwebserver)
 }

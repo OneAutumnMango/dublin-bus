@@ -25,6 +25,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
@@ -173,6 +174,12 @@ class TransitApiClient(
         )
     }
 
+    /**
+     * Asks the server to rebuild its static timetable data now (POST /v1/static/refresh). The server answers
+     * 202 straight away and does the work in the background; a refresh already running comes back as a 409.
+     */
+    suspend fun refreshStaticData() = call(post = true, "v1/static/refresh", emptyArray()) { }
+
     suspend fun searchStops(query: String, limit: Int = 50): List<Stop> =
         get("v1/stops", "query" to query, "limit" to limit.toString()) { body ->
             json.decodeFromString<List<StopDto>>(body).map { it.toStop() }
@@ -269,6 +276,13 @@ class TransitApiClient(
         path: String,
         vararg query: Pair<String, String?>,
         parse: (String) -> T,
+    ): T = call(post = false, path, query, parse)
+
+    private suspend fun <T> call(
+        post: Boolean,
+        path: String,
+        query: Array<out Pair<String, String?>>,
+        parse: (String) -> T,
     ): T = withContext(Dispatchers.IO) {
         val settings = settingsProvider()
         if (!settings.isConfigured) {
@@ -287,6 +301,7 @@ class TransitApiClient(
             .build()
 
         val request = Request.Builder().url(url).apply {
+            if (post) post(ByteArray(0).toRequestBody())
             settings.headerMap().forEach { (name, value) -> header(name, value) }
         }.build()
 
